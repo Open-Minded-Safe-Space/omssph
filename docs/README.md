@@ -1,0 +1,20 @@
+# Docs
+
+Every change to this project is documented here — per request, per commit. The
+rule is enforced in `../AGENTS.md`; this folder is the running record.
+
+## Convention (TL;DR)
+
+- Each substantive change/request gets one file: `docs/<YYYY-MM-DD>-<slug>.md`
+  built from `TEMPLATE.md`.
+- The doc ships in the **same commit** as the change it describes.
+- Small or incremental changes update an existing entry instead of spawning a
+  new file.
+- Anything that materially changed (code, env, docs, deploys) is worth an
+  entry. Nothing ships undocumented.
+
+## Entries
+
+| Date       | Slug / link                                                  | Summary                                                                                           |
+| ---------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| 2026-12-25 | [Discord server stats](./2026-12-25-discord-server-stats.md) | Live hero stats via the xp-level-bridge bot endpoint; layered fallbacks; docs process introduced. |

@@ -1,0 +1,25 @@
+# dependencies
+node_modules
+.pnp
+.pnp.*
+
+# next.js
+.next
+out
+
+# production
+build
+
+# misc
+coverage
+
+# lockfiles
+yarn.lock
+package-lock.json
+
+# typescript
+next-env.d.ts
+*.tsbuildinfo
+
+# git
+.git
