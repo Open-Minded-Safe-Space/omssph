@@ -1,7 +1,14 @@
-import Intro from "@/components/Intro";
-import ParticleRays from "@/components/ParticleRays";
+import Intro from "@/components/intro";
+import ParticleRays from "@/components/particle-rays";
+import { getDiscordStats } from "@/lib/discord-stats";
 
 export default function Home() {
+  // Start the stats fetch during the server render (without awaiting it).
+  // `Intro` consumes the pending promise with React's `use()` inside a Suspense
+  // boundary, so the live numbers are fetched before the cards can render and
+  // stream in without a browser round-trip — while the hero renders instantly.
+  const discordStatsPromise = getDiscordStats();
+
   return (
     <main className="relative h-screen w-full overflow-hidden bg-black">
       <div className="absolute inset-0 z-0">
@@ -17,7 +24,7 @@ export default function Home() {
           intro
         />
       </div>
-      <Intro />
+      <Intro discordStatsPromise={discordStatsPromise} />
     </main>
   );
 }

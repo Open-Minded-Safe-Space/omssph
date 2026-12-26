@@ -13,7 +13,7 @@
 //   3. `DISCORD_INVITE_CODE` — the public invite endpoint. Approximate
 //      member/presence counts only; scheduled events are never available.
 //   4. Nothing configured — every field is null and the UI falls back to the
-//      hardcoded defaults in `src/components/Intro.tsx`.
+//      hardcoded defaults in `src/components/intro.tsx`.
 // ---------------------------------------------------------------------------
 
 import { cacheLife } from "next/cache";
