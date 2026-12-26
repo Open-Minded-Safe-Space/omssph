@@ -13,6 +13,8 @@ const NAV_LINKS = [
   { label: "About", href: "#" },
   { label: "Events", href: "#" },
   { label: "Guidelines", href: "#" },
+  { label: "Privacy", href: "/privacy-policy" },
+  { label: "Terms", href: "/terms" },
   { label: "Discord", href: DISCORD_INVITE_LINK },
 ];
 

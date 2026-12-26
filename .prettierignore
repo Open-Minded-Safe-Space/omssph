@@ -23,3 +23,6 @@ next-env.d.ts
 
 # git
 .git
+
+# vendored tooling (kilo) — not formatted by this repo's prettier
+.kilo
