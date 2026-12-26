@@ -1,0 +1,74 @@
+# CI quality gate for the OMSSPH repo.
+#
+# Branch / release model:
+#   - feature branch -> PR to `staging`  (Vercel Preview deploy + CI above)
+#   - push to `staging`                  (staging environment deploy)
+#   - `staging` -> PR to `main`          (review: staging IS the change set)
+#   - push/merge to `main`               (Vercel Production deploy)
+#
+# Both jobs must pass before a PR may merge. When you set branch protection,
+# require these workflow names as status checks on `staging` and `main`.
+name: CI
+
+on:
+  pull_request:
+    branches: [staging, main]
+  push:
+    branches: [staging, main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, typecheck, format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Enable corepack (Yarn 4)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Lint
+        run: yarn lint
+
+      - name: Typecheck
+        run: yarn typecheck
+
+      - name: Format check
+        run: yarn format:check
+
+  build:
+    name: Production build
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+
+      - name: Enable corepack (Yarn 4)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Build
+        run: yarn build

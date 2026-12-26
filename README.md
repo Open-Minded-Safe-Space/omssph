@@ -52,3 +52,25 @@ and is never exposed to the browser:
 All variables are optional and documented in `.env.example`. The route is
 cached for ~2 minutes (`use cache` + `cacheLife`) and never baked at build
 time.
+
+## Staging → production (release workflow)
+
+Branches: `staging` (pre-production, the repo default) and `main` (production).
+Both are guarded by the workflow in `.github/workflows/ci.yml`, which runs
+lint, typecheck, format, and a production build on every pull request and push:
+
+1. Branch from `staging`, open a **pull request into `staging`**.
+2. Review the Vercel **preview** deployment the PR posts (CI checks run too).
+3. Merge → Vercel updates the **staging** preview deployment. Smoke-test that URL.
+4. Once it checks out, open a **pull request from `staging` → `main`**. Review,
+   then merge → Vercel builds **production** from `main`.
+
+### Vercel settings (set once, admin)
+
+- Project → Settings → Git → **Production Branch: `main`**. The repo default is
+  `staging`, so this is what tells Vercel that production means `main` and that
+  feature branches and `staging` are preview deployments. Nothing else to
+  configure — the Git integration auto-deploys.
+- GitHub **branch protection** on `main` (recommended also on `staging`):
+  require pull requests, at least one approval, and the CI checks
+  (`CI / Lint, typecheck, format`, `CI / Production build`).
