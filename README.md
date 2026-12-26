@@ -56,21 +56,25 @@ time.
 ## Staging → production (release workflow)
 
 Branches: `staging` (pre-production, the repo default) and `main` (production).
-Both are guarded by the workflow in `.github/workflows/ci.yml`, which runs
-lint, typecheck, format, and a production build on every pull request and push:
+`.github/workflows/ci.yml` is the whole pipeline — `verify` (lint, typecheck,
+format) → `build` → `deploy`. **Vercel deploys only after that chain is green**:
+the workflow drives Vercel with the CLI (`vercel pull` → `vercel build` →
+`vercel deploy --prebuilt`) and Vercel's Git auto-deployments are switched off.
 
-1. Branch from `staging`, open a **pull request into `staging`**.
-2. Review the Vercel **preview** deployment the PR posts (CI checks run too).
-3. Merge → Vercel updates the **staging** preview deployment. Smoke-test that URL.
-4. Once it checks out, open a **pull request from `staging` → `main`**. Review,
-   then merge → Vercel builds **production** from `main`.
+1. Branch from `staging`, open a **pull request into `staging`** — CI runs and,
+   when it passes, a Vercel **preview** URL is posted on the PR.
+2. Merge → the push to `staging` deploys a **preview** build after CI passes.
+   Smoke-test that URL.
+3. Once it checks out, open a **pull request from `staging` → `main`**. Review,
+   then merge → the push to `main` deploys **production** after CI passes.
 
-### Vercel settings (set once, admin)
+### One-time setup (admin)
 
-- Project → Settings → Git → **Production Branch: `main`**. The repo default is
-  `staging`, so this is what tells Vercel that production means `main` and that
-  feature branches and `staging` are preview deployments. Nothing else to
-  configure — the Git integration auto-deploys.
+- **Vercel** → Project → Settings → Git: **Production Branch: `main`** and
+  **Automatic Deployments: off** (the workflow is the only deployer now).
+- **GitHub secrets** read by the `deploy` job: `VERCEL_TOKEN`,
+  `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`.
 - GitHub **branch protection** on `main` (recommended also on `staging`):
   require pull requests, at least one approval, and the CI checks
-  (`CI / Lint, typecheck, format`, `CI / Production build`).
+  (`CI / Lint, typecheck, format`, `CI / Production build`) — the `deploy` job
+  only runs after those pass.
