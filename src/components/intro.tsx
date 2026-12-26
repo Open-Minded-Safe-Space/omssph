@@ -1,32 +1,12 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { ArrowRight, CalendarDays, ExternalLink, MessagesSquare, Sparkles, Users } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion, type Transition } from "motion/react";
 import Image from "next/image";
-import { useEffect, useState } from "react";
-
-// ---------------------------------------------------------------------------
-// Discord server details — config plus fallbacks for when live stats are
-// unavailable. Live numbers (members / online / events) are fetched from
-// `/api/discord/stats` once the intro starts; these defaults cover the
-// no-token and offline cases so the cards never render empty.
-// ---------------------------------------------------------------------------
-const DISCORD_INVITE_LINK = "https://discord.gg/omssph"; // TODO: replace with the real invite link
-const DEFAULT_DISCORD_MEMBERS = 358;
-const DEFAULT_DISCORD_ACTIVE_EVENTS = 0;
-const DEFAULT_DISCORD_SERVER_NAME = "Open-Minded Safe Space";
-
-/** Shape of the response from `/api/discord/stats`. */
-interface DiscordStatsResponse {
-  members: number | null;
-  online: number | null;
-  activeEvents: number | null;
-  serverName: string | null;
-  source: "statsServer" | "discord" | "invite" | "defaults";
-  fetchedAt: string | null;
-}
+import { Suspense, useEffect, useState } from "react";
+import { DISCORD_INVITE_LINK, DiscordStatsGrid } from "@/components/discord-stats-cards";
+import DiscordStatsSkeleton from "@/components/discord-stats-skeleton";
+import type { DiscordStats } from "@/lib/discord-stats";
 
 const NAV_LINKS = [
   { label: "Home", href: "#" },
@@ -36,12 +16,16 @@ const NAV_LINKS = [
   { label: "Discord", href: DISCORD_INVITE_LINK },
 ];
 
-export default function Intro() {
+interface IntroProps {
+  /** Live server stats, started server-side in `page.tsx` and streamed in. */
+  discordStatsPromise: Promise<DiscordStats>;
+}
+
+export default function Intro({ discordStatsPromise }: IntroProps) {
   const [started, setStarted] = useState(false);
   const [logoSettled, setLogoSettled] = useState(false);
   const [reverting, setReverting] = useState(false);
   const reduceMotion = useReducedMotion();
-  const [discordStats, setDiscordStats] = useState<DiscordStatsResponse | null>(null);
 
   // Safety net: always reveal the menu even if the layout-complete callback
   // doesn't fire (e.g. interrupted animation).
@@ -63,41 +47,12 @@ export default function Intro() {
     return () => clearTimeout(fallback);
   }, [reverting]);
 
-  // Pull live server stats from the server-side API route once the intro
-  // starts. Failures are silent — the hardcoded defaults keep the UI intact.
-  useEffect(() => {
-    if (!started) return;
-
-    let cancelled = false;
-
-    fetch("/api/discord/stats", { headers: { Accept: "application/json" } })
-      .then((response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.json() as Promise<DiscordStatsResponse>;
-      })
-      .then((data) => {
-        if (!cancelled) setDiscordStats(data);
-      })
-      .catch(() => {
-        // Keep the defaults — the site still works without Discord access.
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [started]);
-
   const spring = (delay = 0): Transition => {
     if (reduceMotion) {
       return { type: "tween", duration: 0.15, delay };
     }
     return { type: "spring", stiffness: 90, damping: 18, delay };
   };
-
-  const members = discordStats?.members ?? DEFAULT_DISCORD_MEMBERS;
-  const activeEvents = discordStats?.activeEvents ?? DEFAULT_DISCORD_ACTIVE_EVENTS;
-  const online = discordStats?.online;
-  const serverName = discordStats?.serverName ?? DEFAULT_DISCORD_SERVER_NAME;
 
   return (
     <div className="pointer-events-none relative z-10 h-screen w-full overflow-hidden">
@@ -193,7 +148,10 @@ export default function Intro() {
         </AnimatePresence>
       </div>
 
-      {/* Discord server cards — slide in from below, staggered. */}
+      {/* Discord server cards — slide in from below, staggered. The live stats
+          promise is started server-side in `page.tsx`; while it is still
+          resolving (cold cache, slow source) the grid shows pulsing skeletons
+          instead of numbers, so unfetched data is never displayed. */}
       <AnimatePresence>
         {started && (
           <motion.section
@@ -204,104 +162,9 @@ export default function Intro() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.3 }}
           >
-            <div className="grid w-full max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2">
-              <motion.div
-                initial={{ y: 90, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                exit={{ y: 90, opacity: 0, transition: spring(0) }}
-                transition={spring(0.22)}
-                className="sm:col-span-2"
-              >
-                <Card className="bg-card/70 backdrop-blur-md">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <Sparkles className="text-primary size-4" />
-                      {serverName}
-                      <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[0.625rem] font-medium text-emerald-400 ring-1 ring-emerald-500/30">
-                        <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
-                        {online != null ? `${online.toLocaleString()} online` : "Online"}
-                      </span>
-                    </CardTitle>
-                    <CardDescription className="max-w-md text-xs">
-                      A welcoming community for open-minded people to connect, share, and grow together. No judgement —
-                      just good vibes.
-                    </CardDescription>
-                  </CardHeader>
-                </Card>
-              </motion.div>
-
-              <motion.div
-                initial={{ y: 90, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                exit={{ y: 90, opacity: 0, transition: spring(0.05) }}
-                transition={spring(0.34)}
-              >
-                <Card className="bg-card/70 backdrop-blur-md">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <Users className="text-primary size-4" />
-                      Total Members
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-3xl font-semibold tracking-tight">{members.toLocaleString()}</p>
-                  </CardContent>
-                </Card>
-              </motion.div>
-
-              <motion.div
-                initial={{ y: 90, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                exit={{ y: 90, opacity: 0, transition: spring(0.1) }}
-                transition={spring(0.46)}
-              >
-                <Card className="bg-card/70 backdrop-blur-md">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <CalendarDays className="text-primary size-4" />
-                      Active Events
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-3xl font-semibold tracking-tight">{activeEvents.toLocaleString()}</p>
-                  </CardContent>
-                </Card>
-              </motion.div>
-
-              <motion.div
-                initial={{ y: 90, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                exit={{ y: 90, opacity: 0, transition: spring(0.15) }}
-                transition={spring(0.58)}
-                className="sm:col-span-2"
-              >
-                <Card className="bg-card/70 backdrop-blur-md">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <MessagesSquare className="text-primary size-4" />
-                      Come say hi
-                    </CardTitle>
-                    <CardDescription className="max-w-md text-xs">
-                      Jump into the conversation and meet the community.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <code className="rounded-md bg-black/40 px-2 py-1 text-[0.7rem] text-emerald-300 ring-1 ring-white/10">
-                      {DISCORD_INVITE_LINK}
-                    </code>
-                  </CardContent>
-                  <CardFooter>
-                    <Button
-                      nativeButton={false}
-                      render={<a href={DISCORD_INVITE_LINK} target="_blank" rel="noreferrer" />}
-                    >
-                      <ExternalLink data-icon="inline-start" />
-                      Join the Server
-                    </Button>
-                  </CardFooter>
-                </Card>
-              </motion.div>
-            </div>
+            <Suspense fallback={<DiscordStatsSkeleton />}>
+              <DiscordStatsGrid statsPromise={discordStatsPromise} />
+            </Suspense>
           </motion.section>
         )}
       </AnimatePresence>

@@ -38,7 +38,7 @@ change in a `/docs` folder** (mandated in `AGENTS.md`).
   3. `DISCORD_INVITE_CODE` → public invite endpoint (approximate, no events)
   4. unset → nulls, UI falls back to defaults
 - `src/app/api/discord/stats/route.ts` (new) — thin `GET` handler.
-- `src/components/Intro.tsx` — fetches `/api/discord/stats` once on start
+- `src/components/intro.tsx` — fetches `/api/discord/stats` once on start
   (silent on failure); renders `members`, `activeEvents`, live server name,
   and an `"N online"` badge; hardcoded values kept as `DEFAULT_*` fallbacks.
 - `.env.example` — documents all env vars; `.gitignore` allows
@@ -109,7 +109,7 @@ Funnel traffic is public by design (anyone can hit the URL), so a random
 already enforced by `StatsServer`.
 
 - The `.env.example` `DISCORD_INVITE_CODE=omssph` placeholder currently 404s
-  against Discord (the invite link is still `TODO` in `Intro.tsx`) — replace it
+  against Discord (the invite link is still `TODO` in `intro.tsx`) — replace it
   with the server's real invite code if the fallback should work.
 - Bot online count is `approximatePresenceCount` (no presence intent); add
   `GuildPresences` later if exact online numbers are ever required.
