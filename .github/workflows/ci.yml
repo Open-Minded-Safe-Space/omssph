@@ -1,10 +1,10 @@
 # CI quality gate + Vercel deploys for the OMSSPH repo.
 #
-# Deployments happen ONLY from this workflow. Vercel's Git auto-deployments
-# must be disabled in the project (Settings -> Git -> Automatic Deployments)
-# or Vercel will also deploy every push regardless of CI. The `deploy` job
-# below needs `verify` + `build`, so a deployment is only ever created after
-# the whole CI chain is green.
+# Deployments happen ONLY from this workflow. The repo ships a `vercel.json`
+# with `git.deploymentEnabled: false`, so Vercel never auto-deploys pushes and
+# only deployments this workflow creates exist. The `deploy` job needs
+# `verify` + `build`, so a deployment is only ever created after the whole CI
+# chain is green.
 #
 # Branch / release model:
 #   - PR to `staging` or `main` -> Vercel preview deploy (after CI passes)

@@ -70,8 +70,10 @@ the workflow drives Vercel with the CLI (`vercel pull` → `vercel build` →
 
 ### One-time setup (admin)
 
-- **Vercel** → Project → Settings → Git: **Production Branch: `main`** and
-  **Automatic Deployments: off** (the workflow is the only deployer now).
+- **`vercel.json`** (committed): `"git": { "deploymentEnabled": false }` — the
+  current, documented way to stop Vercel's Git auto-deployments (the old
+  dashboard "Automatic Deployments" toggle no longer exists). The workflow is
+  the only deployer. Keep **Production Branch: `main`** in the project.
 - **GitHub secrets** read by the `deploy` job: `VERCEL_TOKEN`,
   `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`.
 - GitHub **branch protection** on `main` (recommended also on `staging`):

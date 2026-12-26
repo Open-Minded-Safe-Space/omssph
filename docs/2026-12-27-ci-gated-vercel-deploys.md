@@ -21,6 +21,10 @@ too, using the Vercel CLI (the `vercel-cli-with-tokens` skill).
   secrets (env-var auth — never a `--token` flag), posts the preview URL as a
   GitHub comment on PRs via `gh pr comment`, and skips fork PRs (no secrets).
   Header comment rewritten for the new model.
+- `vercel.json` (new) — `"git": { "deploymentEnabled": false }`: the current,
+  documented way to turn off Vercel's Git auto-deployments (the old dashboard
+  "Automatic Deployments" toggle was removed from the Git settings page), so
+  the workflow above is the only deployer.
 - `.agents/skills/vercel-cli-with-tokens/SKILL.md` (new) + `skills-lock.json` —
   installed via `npx skills add https://github.com/vercel-labs/agent-skills
 --skill vercel-cli-with-tokens --project --yes`; the Vercel CLI token-auth
@@ -36,9 +40,11 @@ too, using the Vercel CLI (the `vercel-cli-with-tokens` skill).
   files, so keeping `deploy` in `ci.yml` with `needs: [verify, build]` makes
   "deploy only when GHA succeeds" structural rather than advisory.
 - **External pipeline over the native Git integration** — Vercel's native
-  auto-deploy builds on every push regardless of GHA, so it must be switched
-  off (Settings → Git → Automatic Deployments). The CLI-driven flow is Vercel's
-  current documented pattern (vercel.com/docs/git/external-pipelines).
+  auto-deploy builds on every push regardless of GHA, so it is disabled with
+  `git.deploymentEnabled: false` in `vercel.json` (the current documented
+  mechanism; vercel.com/docs/git/external-pipelines). The CLI-driven flow is
+  Vercel's current documented pattern, and `vercel.json` keeps the toggle
+  version-controlled instead of buried in dashboard settings.
 - **`--prebuilt` deployments** — the build runs once on the GHA runner
   (`vercel build`) and only the artifacts are uploaded; Vercel doesn't rebuild.
 - **Vercel CLI over `vercel/actions`** — the user asked for the CLI approach;
@@ -63,8 +69,10 @@ too, using the Vercel CLI (the `vercel-cli-with-tokens` skill).
 
 - Add these GitHub repo secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID`,
   `VERCEL_PROJECT_ID`.
-- **Vercel admin**: keep Production Branch = `main`, set Automatic Deployments
-  to **off** (GitHub App can stay installed).
+- **Vercel admin**: keep Production Branch = `main`. Native auto-deployments
+  are already disabled by the committed `vercel.json` (`git.deploymentEnabled:
+false` — the current docs' mechanism; the "Automatic Deployments" toggle was
+  removed from Git settings). GitHub App can stay installed.
 - Optional: pin the Vercel CLI version (`npm install -g vercel@<version>`)
   instead of `vercel@latest`; current example follows the official docs.
 - The skill installer additionally created a `.claude/skills` symlink (Claude
