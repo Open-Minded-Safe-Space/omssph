@@ -43,6 +43,22 @@ everything checks out on the staging branch. Make sure to use best practices."
   previously exited 1 on `.kilo/agent-manager.json` and `.kilo/kilo.jsonc`,
   which would have failed CI on every run.
 
+### CI typecheck fix (`LayoutProps` on fresh checkouts)
+
+- `package.json` — `"typecheck"` is now `next typegen && tsc --noEmit`.
+  `LayoutProps` (like `PageProps`/`RouteContext`) is a route-aware global that
+  Next.js only generates during `next dev`, `next build`, or `next typegen`
+  (written to `.next/types` / `.next/dev/types`). GHA's `verify` job ran bare
+  `tsc --noEmit` on a clean checkout — where `.next/` and `next-env.d.ts` are
+  gitignored — so it failed with `Cannot find name 'LayoutProps'`. Running
+  `next typegen` first is the documented CI recipe; it works locally and in
+  GHA alike with no workflow change.
+- `src/app/layout.tsx` — `RootLayout` now takes an explicit
+  `Readonly<{ children: ReactNode }>` (with `ReactNode` type-imported from
+  `react`, per repo convention) instead of the generated `LayoutProps<"/">`.
+  The root layout only receives `children` (no `params`/slots), so the helper
+  added nothing but a dependency on generated types.
+
 ## Motivation / decisions
 
 - **Server components for legal pages** — static content, zero JS shipped,
@@ -70,6 +86,10 @@ everything checks out on the staging branch. Make sure to use best practices."
 - `yarn format:check` — now **passes fully** (previously exited 1 on `.kilo`).
 - `yarn build` — success; route table shows `/privacy-policy` and `/terms` as
   **○ (Static)** prerendered alongside `/` (Partial Prerender).
+- `yarn typecheck` — pass, both with and without `next dev` having run (it
+  generates `.next/types` via `next typegen` first). Also passes on a
+  simulated GHA clean checkout, with the gitignored `.next/` and
+  `next-env.d.ts` removed from the tree.
 - `next start` + curl smoke test:
   - `/privacy-policy` → 200, `<title>Privacy Policy | OMSSPH</title>`, canonical
     `/privacy-policy`, all 12 `<h2>` sections, cross-links present.
