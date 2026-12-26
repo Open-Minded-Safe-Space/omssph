@@ -1,13 +1,19 @@
-# CI quality gate for the OMSSPH repo.
+# CI quality gate + Vercel deploys for the OMSSPH repo.
+#
+# Deployments happen ONLY from this workflow. The repo ships a `vercel.json`
+# with `git.deploymentEnabled: false`, so Vercel never auto-deploys pushes and
+# only deployments this workflow creates exist. The `deploy` job needs
+# `verify` + `build`, so a deployment is only ever created after the whole CI
+# chain is green.
 #
 # Branch / release model:
-#   - feature branch -> PR to `staging`  (Vercel Preview deploy + CI above)
-#   - push to `staging`                  (staging environment deploy)
-#   - `staging` -> PR to `main`          (review: staging IS the change set)
-#   - push/merge to `main`               (Vercel Production deploy)
+#   - PR to `staging` or `main` -> Vercel preview deploy (after CI passes)
+#   - push to `staging`          -> Vercel preview deploy (after CI passes)
+#   - push/merge to `main`       -> Vercel production deploy (after CI passes)
 #
-# Both jobs must pass before a PR may merge. When you set branch protection,
-# require these workflow names as status checks on `staging` and `main`.
+# Secrets required by `deploy`: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID.
+# Pin `verify` + `build` as branch-protection status checks on both branches
+# ("CI / Lint, typecheck, format", "CI / Production build").
 name: CI
 
 on:
@@ -71,3 +77,67 @@ jobs:
 
       - name: Build
         run: yarn build
+
+  deploy:
+    name: Deploy to Vercel
+    needs: [verify, build]
+    # Pushes to staging/main and same-repo PRs (fork PRs have no secrets).
+    if: |
+      (github.event_name == 'push' &&
+       (github.ref_name == 'staging' || github.ref_name == 'main')) ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      # `main` pushes deploy to Production; staging pushes and PRs get previews.
+      DEPLOY_ENV: ${{ github.event_name == 'push' && github.ref_name == 'main' && 'production' || 'preview' }}
+      # PRs deploy the merge ref, but Vercel should see the PR's source branch.
+      VERCEL_GIT_BRANCH: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Enable corepack (Yarn 4)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@latest
+
+      - name: Pull Vercel environment information
+        run: vercel pull --yes --environment="$DEPLOY_ENV" --git-branch="$VERCEL_GIT_BRANCH"
+
+      - name: Build project artifacts
+        run: vercel build ${{ env.DEPLOY_ENV == 'production' && '--prod' || '' }}
+
+      - name: Deploy project artifacts to Vercel
+        id: deploy
+        run: |
+          OUTPUT="$(vercel deploy --prebuilt ${{ env.DEPLOY_ENV == 'production' && '--prod' || '' }} \
+            --meta githubDeployment=1 --meta githubCommitRef="$VERCEL_GIT_BRANCH" 2>&1)"
+          echo "$OUTPUT"
+          URL="$(printf '%s\n' "$OUTPUT" | grep -oE 'https://[^[:space:]]+' | grep '\.vercel\.app' | tail -n 1 || true)"
+          echo "deployment-url=${URL}" >> "$GITHUB_OUTPUT"
+          echo "::notice title=Vercel deployment::${URL:-see output above}"
+
+      - name: Comment preview URL on PR
+        if: github.event_name == 'pull_request' && steps.deploy.outputs.deployment-url != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr comment "${{ github.event.pull_request.number }}" \
+            --body "Vercel **preview** deployment ready: ${{ steps.deploy.outputs.deployment-url }}"
